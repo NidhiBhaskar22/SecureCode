@@ -1,0 +1,106 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  Developer
+  Admin
+  SecurityAnalyst
+}
+
+enum Severity {
+  Critical
+  High
+  Medium
+  Low
+  Info
+}
+
+enum FindingStatus {
+  Pending
+  Applied
+  Rejected
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  passwordHash String
+  role         Role
+  createdAt    DateTime @default(now())
+  appliedSuggestions Suggestion[] @relation("UserAppliedSuggestions")
+}
+
+model Installation {
+  id                  Int           @id @default(autoincrement())
+  githubInstallationId String        @unique
+  org                 String
+  settingsJSON        Json
+  createdAt           DateTime      @default(now())
+  repositories        Repository[]
+}
+
+model Repository {
+  id            Int          @id @default(autoincrement())
+  installation  Installation @relation(fields: [installationId], references: [id])
+  installationId Int
+  name          String
+  defaultBranch String
+  visibility    String
+  scans         Scan[]
+}
+
+model Scan {
+  id           Int        @id @default(autoincrement())
+  repo         Repository @relation(fields: [repoId], references: [id])
+  repoId       Int
+  commitSha    String
+  trigger      String
+  startedAt    DateTime
+  finishedAt   DateTime?
+  status       String
+  toolVersions Json
+  findings     Finding[]
+}
+
+model Finding {
+  id           Int       @id @default(autoincrement())
+  scan         Scan      @relation(fields: [scanId], references: [id])
+  scanId       Int
+  filePath     String
+  ruleId       String
+  cwe          String?
+  severity     Severity
+  lineStart    Int
+  lineEnd      Int
+  message      String
+  fingerprint  String    @unique
+  createdAt    DateTime  @default(now())
+  suggestions  Suggestion[]
+}
+model Suggestion {
+  id              Int           @id @default(autoincrement())
+  finding         Finding       @relation(fields: [findingId], references: [id])
+  findingId       Int
+  patchDiff       String
+  autofixAvailable Boolean
+  status          FindingStatus
+  appliedBy       User?         @relation("UserAppliedSuggestions", fields: [appliedById], references: [id])
+  appliedById     Int?
+  appliedAt       DateTime?
+  createdAt       DateTime      @default(now())
+}
+
+
+model Policy {
+  id               Int      @id @default(autoincrement())
+  scopeType        String
+  scopeId          Int
+  gatesJSON        Json
+  licensePolicyJSON Json
+}
